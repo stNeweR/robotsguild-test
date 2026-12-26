@@ -3,10 +3,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_session
-from app.llm import LLMError
 from app.models import MeetingSummary
 from app.ratelimit import limiter
 from app.schemas import MeetingSummaryResult, SummarizeRequest
+from app.services.llm import LLMError
 from app.usecases.summarize import create_summary
 
 router = APIRouter(tags=["summarize"])

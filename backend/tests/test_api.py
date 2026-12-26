@@ -6,6 +6,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.database import Base, engine, get_session
 from app.main import app
+from app.services.llm import SummaryResult, TaskResult
 
 
 @pytest.fixture(autouse=True)
@@ -45,8 +46,11 @@ async def test_health(client: AsyncClient) -> None:
 async def test_summarize_happy_path(
     client: AsyncClient, sample_llm_result: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def fake_summarize(text: str) -> dict:
-        return sample_llm_result
+    async def fake_summarize(text: str) -> SummaryResult:
+        return SummaryResult(
+            summary=sample_llm_result["summary"],
+            tasks=[TaskResult(**task) for task in sample_llm_result["tasks"]],
+        )
 
     monkeypatch.setattr("app.usecases.summarize.summarize_meeting", fake_summarize)
 
@@ -75,9 +79,9 @@ async def test_summarize_whitespace_text_rejected(client: AsyncClient) -> None:
 async def test_summarize_llm_error_returns_502(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.llm import LLMError
+    from app.services.llm import LLMError
 
-    async def failing_summarize(text: str) -> dict:
+    async def failing_summarize(text: str) -> SummaryResult:
         raise LLMError("Модель временно недоступна. Попробуйте повторить запрос.")
 
     monkeypatch.setattr("app.usecases.summarize.summarize_meeting", failing_summarize)
@@ -90,8 +94,8 @@ async def test_summarize_llm_error_returns_502(
 async def test_history_pagination(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def fake_summarize(text: str) -> dict:
-        return {"summary": f"Резюме: {text}", "tasks": []}
+    async def fake_summarize(text: str) -> SummaryResult:
+        return SummaryResult(summary=f"Резюме: {text}", tasks=[])
 
     monkeypatch.setattr("app.usecases.summarize.summarize_meeting", fake_summarize)
 
@@ -124,8 +128,11 @@ async def test_history_pagination(
 async def test_history_flow(
     client: AsyncClient, sample_llm_result: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def fake_summarize(text: str) -> dict:
-        return sample_llm_result
+    async def fake_summarize(text: str) -> SummaryResult:
+        return SummaryResult(
+            summary=sample_llm_result["summary"],
+            tasks=[TaskResult(**task) for task in sample_llm_result["tasks"]],
+        )
 
     monkeypatch.setattr("app.usecases.summarize.summarize_meeting", fake_summarize)
 

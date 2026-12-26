@@ -39,7 +39,7 @@ make db-psql          # psql в контейнере базы
 ## Структура
 
 - `backend/app/` — FastAPI-приложение слоями: `routers/` (тонкие, HTTP-маппинг) → `usecases/` (бизнес-логика) → `repositories/` (SQL). Правило: роутер не содержит SQL и вызовов LLM.
-- `backend/app/llm.py` — единственное место общения с OpenRouter (промпт, JSON Schema, нормализация ответа, маппинг ошибок в `LLMError`).
+- `backend/app/services/llm/` — единственная точка контакта с OpenRouter: `errors.py` (LLMError и тексты), `schemas.py` (промпт, JSON Schema, константы ретраев), `dto.py` (pydantic-модели результата), `client.py` (запрос, ретраи транзиентных сбоев, нормализация).
 - `backend/app/exceptions_handlers.py` — регистрация обработчиков ошибок (вызывается из `main.py`).
 - `backend/app/ratelimit.py` — лимитер slowapi (in-memory, ключ — IP).
 - `backend/tests/` — API-тесты pytest + monkeypatch LLM.
@@ -48,7 +48,7 @@ make db-psql          # psql в контейнере базы
 
 ## Соглашения
 
-- Бэкенд: Python 3.12+, типы обязательны, async SQLAlchemy, ответы — pydantic-схемы из `schemas.py`. Новые поля задач/ответов добавлять и в `schemas.py`, и в JSON Schema промпта (`llm.py`), и в тесты.
+- Бэкенд: Python 3.12+, типы обязательны, async SQLAlchemy, ответы — pydantic-схемы из `schemas.py`. Новые поля задач/ответов добавлять и в `schemas.py`, и в JSON Schema промпта (`app/services/llm/schemas.py`), и в DTO (`app/services/llm/dto.py`), и в тесты.
 - Фронтенд: TypeScript (строгий), функциональные компоненты, Tailwind v4, react-router-dom v7, zustand. UI-тексты — на русском.
 - Коммиты — на русском, кратко, по одному логическому изменению.
 
