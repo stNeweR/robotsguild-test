@@ -1,9 +1,12 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import type { HistoryItem } from '../types'
 
 interface HistoryPanelProps {
   items: HistoryItem[]
   activeId: string | null
+  loading: boolean
+  onLoadMore: () => void
   onClose: () => void
 }
 
@@ -16,7 +19,26 @@ function formatDate(iso: string): string {
   })
 }
 
-export function HistoryPanel({ items, activeId, onClose }: HistoryPanelProps) {
+export function HistoryPanel({
+  items,
+  activeId,
+  loading,
+  onLoadMore,
+  onClose,
+}: HistoryPanelProps) {
+  const sentinelRef = useRef<HTMLLIElement | null>(null)
+
+  // подгружаем следующую страницу, когда видна предпоследняя запись
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel || loading) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) onLoadMore()
+    })
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [items.length, loading, onLoadMore])
+
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-label="История резюме">
       <button
@@ -53,9 +75,10 @@ export function HistoryPanel({ items, activeId, onClose }: HistoryPanelProps) {
           </p>
         ) : (
           <ul className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li
                 key={item.id}
+                ref={index === items.length - 2 ? sentinelRef : undefined}
                 className={`rounded-xl border p-3 transition ${
                   item.id === activeId
                     ? 'border-indigo-300 bg-indigo-50'
@@ -73,6 +96,10 @@ export function HistoryPanel({ items, activeId, onClose }: HistoryPanelProps) {
               </li>
             ))}
           </ul>
+        )}
+
+        {loading && (
+          <p className="mt-2 text-center text-xs text-slate-400">Загрузка…</p>
         )}
       </div>
     </div>

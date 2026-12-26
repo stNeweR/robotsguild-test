@@ -5,7 +5,12 @@ import type {
   SummarizeRequest,
 } from './types'
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+interface ApiResponse<T> {
+  data: T
+  headers: Headers
+}
+
+async function rawRequest<T>(path: string, init?: RequestInit): Promise<ApiResponse<T>> {
   const response = await fetch(path, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
@@ -21,14 +26,20 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
         message = body.detail[0].msg
       }
     } catch {
+      // оставляем стандартное сообщение
     }
     throw new ApiError(message, response.status)
   }
 
   if (response.status === 204) {
-    return undefined as T
+    return { data: undefined as T, headers: response.headers }
   }
-  return (await response.json()) as T
+  return { data: (await response.json()) as T, headers: response.headers }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const { data } = await rawRequest<T>(path, init)
+  return data
 }
 
 export class ApiError extends Error {
@@ -41,13 +52,27 @@ export class ApiError extends Error {
   }
 }
 
+const HISTORY_PAGE_SIZE = 20
+
+export interface HistoryPage {
+  items: HistoryItem[]
+  nextCursor: string | null
+}
+
 export const api = {
   summarize: (data: SummarizeRequest) =>
     request<MeetingSummaryResult>('/api/summarize', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
-  getHistory: () => request<HistoryItem[]>('/api/history'),
+  getHistory: async (cursor?: string): Promise<HistoryPage> => {
+    const params = new URLSearchParams({ limit: String(HISTORY_PAGE_SIZE) })
+    if (cursor) params.set('cursor', cursor)
+    const { data, headers } = await rawRequest<HistoryItem[]>(
+      `/api/history?${params.toString()}`
+    )
+    return { items: data, nextCursor: headers.get('X-Next-Cursor') }
+  },
   getRecord: (id: string) =>
     request<MeetingSummaryDetail>(`/api/history/${id}`),
   deleteRecord: (id: string) =>

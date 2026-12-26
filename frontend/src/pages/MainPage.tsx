@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { Header } from '../components/Header'
 import { HistoryPanel } from '../components/HistoryPanel'
@@ -21,13 +21,35 @@ export function MainPage() {
   const [text, setText] = useState('')
   const [validationError, setValidationError] = useState('')
   const [history, setHistory] = useState<HistoryItem[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+  const nextCursorRef = useRef<string | null>(null)
+  const hasMoreRef = useRef(true)
+  const historyLoadingRef = useRef(false)
 
   const status = useSummarizeStore((s) => s.status)
   const error = useSummarizeStore((s) => s.error)
   const start = useSummarizeStore((s) => s.start)
   const reset = useSummarizeStore((s) => s.reset)
+
+  const loadMore = useCallback(async () => {
+    if (historyLoadingRef.current || !hasMoreRef.current) return
+    historyLoadingRef.current = true
+    setHistoryLoading(true)
+    const cursor = nextCursorRef.current
+    try {
+      const page = await api.getHistory(cursor ?? undefined)
+      nextCursorRef.current = page.nextCursor
+      hasMoreRef.current = page.nextCursor !== null
+      setHistory((prev) => (cursor ? [...prev, ...page.items] : page.items))
+    } catch {
+      // история недоступна — не мешаем основному сценарию
+    } finally {
+      historyLoadingRef.current = false
+      setHistoryLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     if (!isHistoryOpen) return
@@ -40,21 +62,21 @@ export function MainPage() {
 
   useEffect(() => {
     document.title = DEFAULT_TITLE
-    api
-      .getHistory()
-      .then(setHistory)
-      .catch(() => {
-        // история недоступна — не мешаем основному сценарию
-      })
-  }, [])
+    loadMore()
+  }, [loadMore])
 
+  // сброс истории и подсветка свежей записи по готовности обработки
   useEffect(() => {
     if (status !== 'success') return
+    nextCursorRef.current = null
+    hasMoreRef.current = true
     api
       .getHistory()
-      .then((items) => {
-        setHistory(items)
-        if (items.length > 0) setActiveId(items[0].id)
+      .then((page) => {
+        nextCursorRef.current = page.nextCursor
+        hasMoreRef.current = page.nextCursor !== null
+        setHistory(page.items)
+        if (page.items.length > 0) setActiveId(page.items[0].id)
       })
       .catch(() => {})
   }, [status])
@@ -95,6 +117,8 @@ export function MainPage() {
         <HistoryPanel
           items={history}
           activeId={activeId}
+          loading={historyLoading}
+          onLoadMore={loadMore}
           onClose={() => setIsHistoryOpen(false)}
         />
       )}

@@ -17,7 +17,7 @@ ERR_BAD_CURSOR = "Некорректный курсор пагинации"
 @router.get("/api/history", response_model=list[HistoryItem])
 async def get_history(
     response: Response,
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=20, ge=1, le=200),
     cursor: str | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> list[HistoryItem]:
